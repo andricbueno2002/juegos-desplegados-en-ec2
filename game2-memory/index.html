@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFT Memory — Web3 Game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Syne:wght@700;800&display=swap');
+  :root {
+    --bg: #0d0d1a;
+    --card-back: #1a1a2e;
+    --card-border: rgba(255,255,255,0.1);
+    --accent: #e040fb;
+    --accent2: #40c4ff;
+    --gold: #ffca28;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Space Grotesk', sans-serif;
+    color: #fff;
+    padding: 20px;
+  }
+  body::before {
+    content:'';
+    position:fixed;
+    inset:0;
+    background: radial-gradient(ellipse 70% 40% at 50% 0%, rgba(224,64,251,0.08) 0%,transparent 70%);
+    pointer-events:none;
+  }
+  h1 {
+    font-family:'Syne',sans-serif;
+    font-size: clamp(1.5rem,4vw,2.5rem);
+    font-weight:800;
+    background: linear-gradient(135deg, #e040fb, #40c4ff);
+    -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent;
+    background-clip:text;
+    letter-spacing:0.05em;
+    margin-bottom:4px;
+  }
+  .subtitle { font-size:0.75rem; color:rgba(255,255,255,0.4); letter-spacing:0.2em; margin-bottom:20px; }
+  .stats {
+    display:flex; gap:24px; margin-bottom:20px;
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.08);
+    border-radius:12px;
+    padding:12px 28px;
+  }
+  .stat { text-align:center; }
+  .stat-label { font-size:0.6rem; letter-spacing:0.2em; color:rgba(255,255,255,0.4); }
+  .stat-val { font-size:1.4rem; font-weight:700; color:var(--accent); }
+  .stat-val.gold { color:var(--gold); }
+  .stat-val.blue { color:var(--accent2); }
+  .grid {
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:10px;
+    max-width:440px;
+    width:100%;
+  }
+  .card {
+    aspect-ratio:1;
+    cursor:pointer;
+    perspective:600px;
+  }
+  .card-inner {
+    width:100%; height:100%;
+    position:relative;
+    transform-style:preserve-3d;
+    transition:transform 0.4s cubic-bezier(.4,0,.2,1);
+    border-radius:12px;
+  }
+  .card.flipped .card-inner, .card.matched .card-inner { transform:rotateY(180deg); }
+  .card-front, .card-back {
+    position:absolute; inset:0;
+    backface-visibility:hidden;
+    border-radius:12px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .card-back {
+    background:var(--card-back);
+    border:1px solid var(--card-border);
+    font-size:1.6rem;
+  }
+  .card-back::after {
+    content:'?';
+    font-family:'Syne',sans-serif;
+    font-size:1.4rem;
+    font-weight:800;
+    color:rgba(255,255,255,0.15);
+  }
+  .card-front {
+    background: #111128;
+    border:1px solid rgba(255,255,255,0.12);
+    transform:rotateY(180deg);
+    flex-direction:column;
+    gap:4px;
+    font-size:0.65rem;
+    font-weight:600;
+    color:rgba(255,255,255,0.6);
+    letter-spacing:0.05em;
+  }
+  .card-front .emoji { font-size:2rem; line-height:1; }
+  .card.matched .card-front {
+    border-color:var(--accent);
+    box-shadow:0 0 20px rgba(224,64,251,0.3);
+    background:#1a0a2e;
+  }
+  .controls {
+    display:flex; gap:12px; margin-top:20px;
+  }
+  button {
+    font-family:'Space Grotesk',sans-serif;
+    font-size:0.75rem;
+    font-weight:700;
+    letter-spacing:0.1em;
+    padding:10px 22px;
+    border-radius:8px;
+    border:1px solid rgba(255,255,255,0.2);
+    background:rgba(255,255,255,0.05);
+    color:#fff;
+    cursor:pointer;
+    transition:all 0.2s;
+  }
+  button:hover { background:rgba(255,255,255,0.1); border-color:var(--accent); }
+  button.primary { border-color:var(--accent); color:var(--accent); }
+  #message {
+    margin-top:14px;
+    font-size:0.75rem;
+    color:rgba(255,255,255,0.35);
+    letter-spacing:0.1em;
+    min-height:1.2em;
+    text-align:center;
+  }
+  #message.win { color:var(--gold); font-weight:700; font-size:0.9rem; }
+</style>
+</head>
+<body>
+<h1>NFT MEMORY</h1>
+<div class="subtitle">WEB3 CARD MATCHING GAME</div>
+<div class="stats">
+  <div class="stat"><div class="stat-label">MOVES</div><div class="stat-val" id="moves">0</div></div>
+  <div class="stat"><div class="stat-label">PAIRS</div><div class="stat-val blue" id="pairs">0/8</div></div>
+  <div class="stat"><div class="stat-label">REWARD</div><div class="stat-val gold" id="reward">0 ETH</div></div>
+  <div class="stat"><div class="stat-label">TIME</div><div class="stat-val" id="timer">0s</div></div>
+</div>
+<div class="grid" id="grid"></div>
+<div class="controls">
+  <button class="primary" onclick="initGame()">↺ NEW GAME</button>
+  <button id="sndBtn" onclick="toggleSound()">🔊 SOUND</button>
+</div>
+<div id="message">Click a card to start!</div>
+
+<script>
+const NFTS = [
+  {emoji:'🦊',name:'CryptoFox'},
+  {emoji:'🦁',name:'LionDAO'},
+  {emoji:'🐉',name:'DeFiDragon'},
+  {emoji:'🦄',name:'UniPunk'},
+  {emoji:'🤖',name:'MetaBot'},
+  {emoji:'👽',name:'ApeAlien'},
+  {emoji:'🐸',name:'PepeFi'},
+  {emoji:'🦋',name:'NFTwing'},
+];
+let cards=[], flipped=[], matched=0, moves=0, lock=false, timerInt, seconds=0, started=false, soundOn=true;
+const audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+
+function tone(freq,type,dur,vol=0.2){
+  if(!soundOn)return;
+  try{
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.connect(g);g.connect(audioCtx.destination);
+    o.type=type;o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.start();o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function playFlip(){ tone(440,'sine',0.08,0.15); }
+function playMatch(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,'triangle',0.15,0.3),i*80)); }
+function playMiss(){ [200,180].forEach((f,i)=>setTimeout(()=>tone(f,'square',0.12,0.2),i*120)); }
+function playWin(){ [523,587,659,698,784,880,988,1047].forEach((f,i)=>setTimeout(()=>tone(f,'sine',0.2,0.3),i*100)); }
+
+function initGame(){
+  clearInterval(timerInt);
+  seconds=0;moves=0;matched=0;flipped=[];lock=false;started=false;
+  document.getElementById('moves').textContent='0';
+  document.getElementById('pairs').textContent='0/8';
+  document.getElementById('reward').textContent='0 ETH';
+  document.getElementById('timer').textContent='0s';
+  document.getElementById('message').textContent='Click a card to start!';
+  document.getElementById('message').className='';
+  const deck=[...NFTS,...NFTS].sort(()=>Math.random()-0.5);
+  cards=deck;
+  const grid=document.getElementById('grid');
+  grid.innerHTML='';
+  deck.forEach((nft,i)=>{
+    const card=document.createElement('div');
+    card.className='card';
+    card.dataset.index=i;
+    card.dataset.name=nft.name;
+    card.innerHTML=`<div class="card-inner">
+      <div class="card-back"></div>
+      <div class="card-front"><span class="emoji">${nft.emoji}</span><span>${nft.name}</span></div>
+    </div>`;
+    card.addEventListener('click',()=>flipCard(card,nft,i));
+    grid.appendChild(card);
+  });
+}
+
+function flipCard(el,nft,idx){
+  if(!started){ started=true; timerInt=setInterval(()=>{ seconds++; document.getElementById('timer').textContent=seconds+'s'; },1000); }
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  if(lock||el.classList.contains('flipped')||el.classList.contains('matched'))return;
+  playFlip();
+  el.classList.add('flipped');
+  flipped.push({el,nft,idx});
+  if(flipped.length===2){
+    lock=true; moves++;
+    document.getElementById('moves').textContent=moves;
+    const [a,b]=flipped;
+    if(a.nft.name===b.nft.name){
+      matched++;
+      document.getElementById('pairs').textContent=`${matched}/8`;
+      const reward=(Math.max(0,50-moves)*0.001).toFixed(3);
+      document.getElementById('reward').textContent=reward+' ETH';
+      setTimeout(()=>{
+        a.el.classList.remove('flipped');a.el.classList.add('matched');
+        b.el.classList.remove('flipped');b.el.classList.add('matched');
+        playMatch();
+        flipped=[];lock=false;
+        if(matched===8){
+          clearInterval(timerInt);
+          document.getElementById('message').textContent=`🏆 YOU WIN! ${moves} moves | ${seconds}s | Reward: ${reward} ETH`;
+          document.getElementById('message').className='win';
+          playWin();
+        }
+      },300);
+    } else {
+      playMiss();
+      setTimeout(()=>{ a.el.classList.remove('flipped'); b.el.classList.remove('flipped'); flipped=[];lock=false; },900);
+    }
+  }
+}
+function toggleSound(){ soundOn=!soundOn; document.getElementById('sndBtn').textContent=soundOn?'🔊 SOUND':'🔇 MUTED'; }
+initGame();
+</script>
+</body>
+</html>

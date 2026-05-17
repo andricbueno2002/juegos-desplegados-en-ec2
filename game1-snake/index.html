@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CryptoSnake - Web3 Game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+  :root {
+    --neon-green: #00ff88;
+    --neon-blue: #00cfff;
+    --neon-purple: #bf00ff;
+    --dark-bg: #050510;
+    --panel-bg: #0a0a1a;
+    --gold: #ffd700;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--dark-bg);
+    color: #fff;
+    font-family: 'Orbitron', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 20%, rgba(0,207,255,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(191,0,255,0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  h1 {
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    color: var(--neon-green);
+    text-shadow: 0 0 20px rgba(0,255,136,0.6);
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--neon-blue);
+    letter-spacing: 0.2em;
+    margin-bottom: 18px;
+    opacity: 0.8;
+  }
+  .game-wrapper {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+  }
+  .side-panel {
+    width: 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .stat-box {
+    background: var(--panel-bg);
+    border: 1px solid rgba(0,255,136,0.2);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 4px;
+  }
+  .stat-value {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--neon-green);
+    text-shadow: 0 0 10px rgba(0,255,136,0.5);
+  }
+  .token-box .stat-value { color: var(--gold); text-shadow: 0 0 10px rgba(255,215,0,0.5); }
+  .level-box .stat-value { color: var(--neon-blue); text-shadow: 0 0 10px rgba(0,207,255,0.5); }
+  canvas {
+    border: 2px solid rgba(0,255,136,0.4);
+    border-radius: 4px;
+    box-shadow: 0 0 30px rgba(0,255,136,0.15), inset 0 0 30px rgba(0,0,0,0.5);
+    display: block;
+  }
+  .controls {
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+  button {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 10px 20px;
+    border-radius: 6px;
+    border: 1px solid var(--neon-green);
+    background: transparent;
+    color: var(--neon-green);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  button:hover { background: rgba(0,255,136,0.15); box-shadow: 0 0 15px rgba(0,255,136,0.3); }
+  button.sound-btn { border-color: var(--neon-blue); color: var(--neon-blue); }
+  button.sound-btn:hover { background: rgba(0,207,255,0.15); }
+  .msg {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.4);
+    margin-top: 8px;
+    letter-spacing: 0.1em;
+    text-align: center;
+  }
+  .food-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.5);
+  }
+  .legend-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<h1>₿ CRYPTO SNAKE</h1>
+<div class="subtitle">WEB3 EDITION — COLLECT TOKENS</div>
+<div class="game-wrapper">
+  <div class="side-panel">
+    <div class="stat-box">
+      <div class="stat-label">SCORE</div>
+      <div class="stat-value" id="score">0</div>
+    </div>
+    <div class="stat-box token-box">
+      <div class="stat-label">TOKENS</div>
+      <div class="stat-value" id="tokens">0</div>
+    </div>
+    <div class="stat-box level-box">
+      <div class="stat-label">LEVEL</div>
+      <div class="stat-value" id="level">1</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">BEST</div>
+      <div class="stat-value" id="best">0</div>
+    </div>
+    <div style="margin-top:8px;">
+      <div class="stat-label" style="text-align:center;margin-bottom:8px;">ITEMS</div>
+      <div class="food-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#ffd700;"></div>BTC +10</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#00cfff;"></div>ETH +5</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#bf00ff;"></div>SOL +3</div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    <div class="controls">
+      <button id="startBtn" onclick="startGame()">▶ START</button>
+      <button class="sound-btn" id="soundBtn" onclick="toggleSound()">🔊 SOUND</button>
+    </div>
+    <div class="msg" id="msg">Press START or SPACE to play · Arrow keys to move</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const GRID = 20;
+const COLS = canvas.width / GRID;
+const ROWS = canvas.height / GRID;
+
+let snake, dir, nextDir, foods, score, tokens, level, best, running, speed, loop;
+let soundOn = true;
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function beep(freq, type, duration, vol=0.3) {
+  if (!soundOn) return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+  } catch(e){}
+}
+function playEat(value) {
+  const freqs = {10:[523,659,784], 5:[392,494,587], 3:[330,415,494]};
+  const seq = freqs[value] || [440];
+  seq.forEach((f,i) => setTimeout(() => beep(f,'sine',0.15,0.25), i*80));
+}
+function playDie() {
+  [200,160,120,80].forEach((f,i) => setTimeout(() => beep(f,'sawtooth',0.15,0.4), i*100));
+}
+function playLevelUp() {
+  [440,550,660,880].forEach((f,i) => setTimeout(() => beep(f,'triangle',0.2,0.3), i*100));
+}
+
+function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function randCell(exclude=[]) {
+  let c;
+  do { c = {x:rand(0,COLS-1),y:rand(0,ROWS-1)}; }
+  while(exclude.some(e=>e.x===c.x&&e.y===c.y));
+  return c;
+}
+const FOOD_TYPES = [
+  {value:10, color:'#ffd700', glow:'rgba(255,215,0,0.6)', label:'₿'},
+  {value:5,  color:'#00cfff', glow:'rgba(0,207,255,0.6)', label:'Ξ'},
+  {value:3,  color:'#bf00ff', glow:'rgba(191,0,255,0.6)', label:'◎'},
+];
+
+function startGame() {
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+  dir = {x:1,y:0}; nextDir = {x:1,y:0};
+  score = 0; tokens = 0; level = 1; speed = 150;
+  best = parseInt(localStorage.getItem('snakeBest')||'0');
+  foods = [];
+  spawnFood(); spawnFood();
+  running = true;
+  document.getElementById('msg').textContent = 'Arrow keys / WASD to move';
+  clearInterval(loop);
+  loop = setInterval(tick, speed);
+  render();
+}
+
+function spawnFood() {
+  if(foods.length >= 3) return;
+  const type = FOOD_TYPES[Math.random()<0.2?0:Math.random()<0.4?1:2];
+  const pos = randCell([...snake,...foods]);
+  foods.push({...pos, ...type});
+}
+
+function tick() {
+  if(!running) return;
+  dir = {...nextDir};
+  const head = {x:snake[0].x+dir.x, y:snake[0].y+dir.y};
+  if(head.x<0||head.x>=COLS||head.y<0||head.y>=ROWS||snake.some(s=>s.x===head.x&&s.y===head.y)){
+    running=false; clearInterval(loop);
+    if(score>best){ best=score; localStorage.setItem('snakeBest',best); }
+    playDie();
+    document.getElementById('msg').textContent = `GAME OVER — Score: ${score} | Press START`;
+    render(); return;
+  }
+  snake.unshift(head);
+  let ate = false;
+  foods = foods.filter(f=>{
+    if(f.x===head.x&&f.y===head.y){
+      score+=f.value; tokens+=f.value; ate=true;
+      playEat(f.value);
+      const newLevel = Math.floor(tokens/30)+1;
+      if(newLevel>level){ level=newLevel; speed=Math.max(60,150-(level-1)*15); clearInterval(loop); loop=setInterval(tick,speed); playLevelUp(); }
+      updateUI();
+      return false;
+    }
+    return true;
+  });
+  if(!ate) snake.pop();
+  if(ate){ spawnFood(); if(foods.length<2) spawnFood(); }
+  render();
+}
+
+function updateUI() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('tokens').textContent = tokens;
+  document.getElementById('level').textContent = level;
+  document.getElementById('best').textContent = best;
+}
+
+function render() {
+  ctx.fillStyle = '#050510';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  // grid
+  ctx.strokeStyle = 'rgba(0,255,136,0.05)';
+  ctx.lineWidth = 0.5;
+  for(let x=0;x<=COLS;x++){ ctx.beginPath();ctx.moveTo(x*GRID,0);ctx.lineTo(x*GRID,canvas.height);ctx.stroke(); }
+  for(let y=0;y<=ROWS;y++){ ctx.beginPath();ctx.moveTo(0,y*GRID);ctx.lineTo(canvas.width,y*GRID);ctx.stroke(); }
+  // foods
+  foods.forEach(f=>{
+    ctx.save();
+    ctx.shadowColor=f.glow; ctx.shadowBlur=15;
+    ctx.fillStyle=f.color;
+    ctx.beginPath();
+    ctx.arc(f.x*GRID+GRID/2, f.y*GRID+GRID/2, GRID/2-2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.fillStyle='rgba(0,0,0,0.7)';
+    ctx.font='bold 10px monospace';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(f.label, f.x*GRID+GRID/2, f.y*GRID+GRID/2);
+    ctx.restore();
+  });
+  // snake
+  snake.forEach((seg,i)=>{
+    const t = i/snake.length;
+    const r = Math.round(0*(1-t)+0*t);
+    const g = Math.round(255*(1-t)+180*t);
+    const b = Math.round(136*(1-t)+50*t);
+    ctx.save();
+    ctx.shadowColor='rgba(0,255,136,0.4)'; ctx.shadowBlur = i===0?20:8;
+    ctx.fillStyle=`rgb(${r},${g},${b})`;
+    ctx.fillRect(seg.x*GRID+1, seg.y*GRID+1, GRID-2, GRID-2);
+    ctx.restore();
+    if(i===0){
+      ctx.fillStyle='#000';
+      const eyeOff = dir.x!==0?[4,5]:[5,4];
+      ctx.fillRect(seg.x*GRID+GRID/2+dir.x*4-eyeOff[0]/2, seg.y*GRID+GRID/2+dir.y*4-eyeOff[1]/2, 3, 3);
+    }
+  });
+  // overlay if not running
+  if(!running&&snake){
+    ctx.fillStyle='rgba(5,5,16,0.75)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#00ff88';
+    ctx.font='bold 28px Orbitron, monospace';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.shadowColor='rgba(0,255,136,0.6)'; ctx.shadowBlur=20;
+    ctx.fillText('GAME OVER', canvas.width/2, canvas.height/2-20);
+    ctx.font='14px Share Tech Mono, monospace';
+    ctx.fillStyle='rgba(255,255,255,0.6)';
+    ctx.shadowBlur=0;
+    ctx.fillText(`SCORE: ${score} | TOKENS: ${tokens}`, canvas.width/2, canvas.height/2+18);
+  }
+  updateUI();
+}
+
+function toggleSound() {
+  soundOn=!soundOn;
+  document.getElementById('soundBtn').textContent=soundOn?'🔊 SOUND':'🔇 MUTED';
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&!running){ startGame(); return; }
+  const map={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},
+             KeyW:{x:0,y:-1},KeyS:{x:0,y:1},KeyA:{x:-1,y:0},KeyD:{x:1,y:0}};
+  const d=map[e.code];
+  if(d&&!(d.x===-dir.x&&d.y===-dir.y)){ nextDir=d; e.preventDefault(); }
+});
+
+// Initial render
+ctx.fillStyle='#050510'; ctx.fillRect(0,0,canvas.width,canvas.height);
+ctx.fillStyle='rgba(0,255,136,0.15)';
+ctx.font='bold 20px Orbitron, monospace';
+ctx.textAlign='center'; ctx.textBaseline='middle';
+ctx.fillText('PRESS START', canvas.width/2, canvas.height/2);
+render && updateUI && updateUI();
+document.getElementById('best').textContent=localStorage.getItem('snakeBest')||'0';
+</script>
+</body>
+</html>
